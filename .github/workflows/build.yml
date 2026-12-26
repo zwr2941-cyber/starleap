@@ -1,0 +1,41 @@
+name: Build Starleap Mod
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip mod source
+        run: |
+          mkdir -p mod_src
+          ZIP_FILE=$(ls -1 *.zip | head -n 1)
+          unzip -o "$ZIP_FILE" -d mod_src
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Build mod jar
+        working-directory: mod_src
+        run: gradle build --no-daemon
+
+      - name: Upload built mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: starleap-1.0.0-jar
+          path: mod_src/build/libs/starleap-1.0.0.jar
