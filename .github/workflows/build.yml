@@ -13,11 +13,63 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip mod source
+      - name: Unzip and patch mod source
         run: |
           mkdir -p mod_src
           ZIP_FILE=$(ls -1 *.zip | head -n 1)
           unzip -o "$ZIP_FILE" -d mod_src
+          rm -f mod_src/src/main/java/com/starleap/mod/block/ModBlockItemIds.java
+          cat << 'EOF' > mod_src/src/main/java/com/starleap/mod/block/ModBlocks.java
+          package com.starleap.mod.block;
+
+          import com.starleap.mod.StarleapMod;
+          import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+          import net.minecraft.core.Registry;
+          import net.minecraft.core.registries.BuiltInRegistries;
+          import net.minecraft.core.registries.Registries;
+          import net.minecraft.resources.Identifier;
+          import net.minecraft.resources.ResourceKey;
+          import net.minecraft.world.item.BlockItem;
+          import net.minecraft.world.item.CreativeModeTabs;
+          import net.minecraft.world.item.Item;
+          import net.minecraft.world.level.block.Block;
+          import net.minecraft.world.level.block.SoundType;
+          import net.minecraft.world.level.block.state.BlockBehaviour;
+
+          import java.util.function.Function;
+
+          public class ModBlocks {
+              public static final Block STARLIGHT_LANTERN = register(
+                      "starlight_lantern",
+                      Block::new,
+                      BlockBehaviour.Properties.of()
+                              .strength(2.5f, 4.0f)
+                              .sound(SoundType.LANTERN)
+                              .lightLevel(state -> 15)
+                              .requiresCorrectToolForDrops()
+              );
+
+              private static Block register(
+                      String name,
+                      Function<BlockBehaviour.Properties, Block> blockFactory,
+                      BlockBehaviour.Properties properties
+              ) {
+                  Identifier id = StarleapMod.id(name);
+                  ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id);
+                  ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
+                  Block block = blockFactory.apply(properties.setId(blockKey));
+                  Registry.register(BuiltInRegistries.BLOCK, blockKey, block);
+                  BlockItem blockItem = new BlockItem(block, new Item.Properties().useBlockDescriptionPrefix().setId(itemKey));
+                  Registry.register(BuiltInRegistries.ITEM, itemKey, blockItem);
+                  return block;
+              }
+
+              public static void initialize() {
+                  CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS)
+                          .register(tab -> tab.accept(STARLIGHT_LANTERN.asItem()));
+              }
+          }
+          EOF
 
       - name: Set up Java 25
         uses: actions/setup-java@v4
